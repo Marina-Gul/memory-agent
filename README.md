@@ -121,4 +121,7 @@ Drive folder (`pilot_v1_<model>_t<temperature>`), compares run-to-run spread wit
 `scripts/power_pairs.py`, which splits the gap's variance into between-pair and run-to-run parts
 and gives the pairs needed to detect a gap or to show equivalence within a margin.
 
+On a T4 the notebook loads the 7B model in 4-bit (bitsandbytes NF4, `--quantize 4bit` on the CLI);
+the quantization is logged with every step and added to the folder name.
+
 The CLI also takes `--dtype float16` for the `hf` backend (needed on T4, which has no bfloat16).

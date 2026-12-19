@@ -25,6 +25,7 @@ def _common(p):
     p.add_argument("--seed", type=int, default=0, help="base seed; per-step seeds derive from it")
     p.add_argument("--max-new-tokens", type=int, default=256)
     p.add_argument("--dtype", default="auto", help="hf only: auto | float16 | bfloat16 | float32")
+    p.add_argument("--quantize", choices=["4bit"], help="hf only: load weights in 4-bit (bitsandbytes)")
     p.add_argument("--out", default="logs")
 
 
@@ -35,7 +36,8 @@ def _load_candidates(path):
 
 
 def _backend(args):
-    kw = {"dtype": args.dtype} if args.backend in ("hf", "hf-transformers", "transformers") else {}
+    kw = ({"dtype": args.dtype, "quantization": args.quantize}
+          if args.backend in ("hf", "hf-transformers", "transformers") else {})
     return get_backend(args.backend, args.model, args.revision, **kw)
 
 
@@ -44,7 +46,7 @@ def _agent(args, logger):
     logger.manifest({"command": " ".join(sys.argv), "backend": args.backend, "model": args.model,
                      "revision": args.revision, "temperature": args.temperature,
                      "base_seed": args.seed, "max_new_tokens": args.max_new_tokens,
-                     "dtype": args.dtype})
+                     "dtype": args.dtype, "quantization": args.quantize})
     return MemoryAgent(backend, logger, temperature=args.temperature, base_seed=args.seed,
                        max_new_tokens=args.max_new_tokens)
 

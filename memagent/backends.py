@@ -41,7 +41,9 @@ class HFTransformersBackend:
     name = "hf-transformers"
 
     def __init__(self, model_id: str, revision: str | None = None, device: str | None = None,
-                 dtype: str = "auto"):
+                 dtype: str = "auto", quantization: str | None = None):
+        """quantization: None (full weights) or "4bit" (bitsandbytes NF4, needs a CUDA GPU).
+        4-bit lets a 7B model fit on a 16 GB T4; it is logged with every step."""
         import torch
         import transformers
         from transformers import AutoModelForCausalLM, AutoTokenizer
@@ -49,15 +51,35 @@ class HFTransformersBackend:
         self._torch = torch
         self._transformers = transformers
         self.model_id = model_id
+        self.quantization = quantization
         self.tokenizer = AutoTokenizer.from_pretrained(model_id, revision=revision)
         if isinstance(dtype, str) and dtype != "auto":
             dtype = getattr(torch, dtype)  # e.g. "float16" on GPUs without bfloat16 (T4)
-        self.model = AutoModelForCausalLM.from_pretrained(model_id, revision=revision, dtype=dtype)
-        self.model.to(device or ("cuda" if torch.cuda.is_available() else "cpu")).eval()
+        if quantization is None:
+            self.model = AutoModelForCausalLM.from_pretrained(model_id, revision=revision, dtype=dtype)
+            self.model.to(device or ("cuda" if torch.cuda.is_available() else "cpu"))
+        elif quantization == "4bit":
+            import bitsandbytes
+            from transformers import BitsAndBytesConfig
+
+            compute = dtype if isinstance(dtype, torch.dtype) else torch.float16
+            qcfg = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4",
+                                      bnb_4bit_compute_dtype=compute,
+                                      bnb_4bit_use_double_quant=True)
+            self.model = AutoModelForCausalLM.from_pretrained(
+                model_id, revision=revision, quantization_config=qcfg, dtype=compute,
+                device_map={"": device or 0})  # quantized models cannot be moved with .to()
+            self.quantization = (f"bnb-4bit-nf4-double;compute={str(compute).split('.')[-1]};"
+                                 f"bitsandbytes=={bitsandbytes.__version__}")
+        else:
+            raise ValueError(f"unknown quantization {quantization!r}; use None or '4bit'")
+        self.model.eval()
         # Resolve the exact commit that was loaded, even if the caller passed a branch name.
         self.model_revision = (getattr(self.model.config, "_commit_hash", None) or revision
                                or _local_weights_digest(model_id))
         self.backend_version = f"transformers=={transformers.__version__};torch=={torch.__version__}"
+        if self.quantization:
+            self.backend_version += f";quant={self.quantization}"
 
     def generate(self, messages, *, temperature, seed, max_new_tokens):
         torch = self._torch
@@ -78,7 +100,8 @@ class HFTransformersBackend:
         text = self.tokenizer.decode(new_tokens, skip_special_tokens=True).strip()
         return Generation(text, self.model_id, self.model_revision, self.name,
                           self.backend_version,
-                          {"do_sample": do_sample, "n_new_tokens": int(new_tokens.shape[0])})
+                          {"do_sample": do_sample, "n_new_tokens": int(new_tokens.shape[0]),
+                           "quantization": self.quantization})
 
 
 def _local_weights_digest(path: str) -> str | None:
