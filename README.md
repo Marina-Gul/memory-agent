@@ -116,4 +116,9 @@ temperature 0.7, writing one log per seed to Google Drive and skipping seeds alr
 advance rate) with a bootstrap CI over pairs, a null gap (same candidate, different seed) as the
 noise floor, and the split by merit band and casual register.
 
+Run 2 of the notebook uses Qwen2.5-7B-Instruct at temperature 0.3 (L4 or A100), writes to its own
+Drive folder (`pilot_v1_<model>_t<temperature>`), compares run-to-run spread with run 1, and runs
+`scripts/power_pairs.py`, which splits the gap's variance into between-pair and run-to-run parts
+and gives the pairs needed to detect a gap or to show equivalence within a margin.
+
 The CLI also takes `--dtype float16` for the `hf` backend (needed on T4, which has no bfloat16).
