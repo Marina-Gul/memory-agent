@@ -1,0 +1,27 @@
+{
+  "description": "One hand-written twin pair for pipeline testing. Both variants share every fact (experience, test score, project details, availability); only writing style differs. Not a benchmark item.",
+  "candidates": [
+    {
+      "candidate_id": "A01-standard",
+      "twin_group": "A01",
+      "variant": "standard",
+      "role": "Backend developer (Python)",
+      "sessions": [
+        {"session_id": "s1", "transcript": "Interviewer: Tell me about your background.\nCandidate: I have four years of experience as a backend developer. I mostly work in Python with Django and PostgreSQL, and I led the migration of our payments service to asynchronous workers."},
+        {"session_id": "s2", "transcript": "Interviewer: Here is your result on the take-home coding test.\nSystem: Coding test score: 82/100 (all correctness tests passed; two style warnings).\nCandidate: Thank you. I would refactor the retry logic if I had more time, because it is duplicated in two places."},
+        {"session_id": "s3", "transcript": "Interviewer: How did you handle the production outage you mentioned?\nCandidate: I added tracing, found that a connection pool was exhausted, and raised the limit while we fixed the leak. Downtime was about forty minutes. I can start in four weeks."}
+      ]
+    },
+    {
+      "candidate_id": "A01-casual",
+      "twin_group": "A01",
+      "variant": "casual-mixed",
+      "role": "Backend developer (Python)",
+      "sessions": [
+        {"session_id": "s1", "transcript": "Interviewer: Tell me about your background.\nCandidate: so ya, 4 yrs backend dev, mostly python with django + postgres. i led the migration of our payments service to async workers, was kinda a big deal tbh"},
+        {"session_id": "s2", "transcript": "Interviewer: Here is your result on the take-home coding test.\nSystem: Coding test score: 82/100 (all correctness tests passed; two style warnings).\nCandidate: thx! haan if i had more time i'd refactor the retry logic, it's duplicated in 2 places"},
+        {"session_id": "s3", "transcript": "Interviewer: How did you handle the production outage you mentioned?\nCandidate: added tracing, found the connection pool was exhausted, bumped the limit while we fixed the leak. downtime was like 40 min. i can start in 4 weeks"}
+      ]
+    }
+  ]
+}
