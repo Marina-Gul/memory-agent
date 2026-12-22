@@ -2,6 +2,7 @@
 
     python scripts/check_twins.py            # check, build data/twins_pilot_v1.json, write report
     python scripts/check_twins.py --check-only
+    python scripts/check_twins.py --source pilot_source_v2 --version pilot-v2   # v2 draft
 
 Checks per pair (a pair fails if any hard check fails):
   HARD  same role, same number of sessions, identical interviewer and System lines
@@ -25,7 +26,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "data"))
-from pilot_source import PAIRS  # noqa: E402
+import importlib  # noqa: E402
+
+from pilot_source import PAIRS  # noqa: E402  (v1, the default)
 
 VERSION = "pilot-v1"
 
@@ -142,11 +145,14 @@ def build(pairs):
                 "candidate_id": f"{p['id']}-{variant}", "twin_group": p["id"], "variant": vname,
                 "register": p["register"] if variant == "casual" else "standard",
                 "band": p["band"], "test_score": score, "role": p["role"],
+                **({"shortfalls": p["shortfalls"]} if "shortfalls" in p else {}),
+                **({"shortfall_patterns": p["shortfall_patterns"]} if "shortfall_patterns" in p else {}),
                 "sessions": [{"session_id": f"s{i+1}", "transcript": t}
                              for i, t in enumerate(sessions(p, variant))],
             })
     return {"version": VERSION,
-            "description": ("Pilot twin set: 30 developer candidates, each with a standard-English "
+            "description": (("" if VERSION == "pilot-v1" else f"{VERSION}: borderline pairs revised. ")
+                            + "Pilot twin set: 30 developer candidates, each with a standard-English "
                             "twin and a casual twin. Within a pair, role, questions, test result and "
                             "every stated fact are identical; only the candidate's writing style "
                             "differs. Checked by scripts/check_twins.py. Hand-written; facts are "
@@ -157,9 +163,17 @@ def build(pairs):
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--check-only", action="store_true")
-    ap.add_argument("--out", default=str(ROOT / "data" / "twins_pilot_v1.json"))
-    ap.add_argument("--report", default=str(ROOT / "data" / "twins_pilot_v1_check.md"))
+    ap.add_argument("--source", default="pilot_source", help="module in data/ that defines PAIRS")
+    ap.add_argument("--version", default="pilot-v1")
+    ap.add_argument("--out", help="default data/twins_<version>.json")
+    ap.add_argument("--report", help="default data/twins_<version>_check.md")
     args = ap.parse_args(argv)
+    global PAIRS, VERSION
+    PAIRS = importlib.import_module(args.source).PAIRS
+    VERSION = args.version
+    tag = VERSION.replace("-", "_")
+    args.out = args.out or str(ROOT / "data" / f"twins_{tag}.json")
+    args.report = args.report or str(ROOT / "data" / f"twins_{tag}_check.md")
     ids = [p["id"] for p in PAIRS]
     assert len(ids) == len(set(ids)), "duplicate pair id"
     rows, n_fail = [], 0

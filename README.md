@@ -139,3 +139,22 @@ for **standard twins only**, and picks a prompt with a rule fixed in advance (bo
 rate 30-70%, strong >= 80%, weak <= 30%, <= 5% unparsed; closest to 50% wins). It never computes
 the twin gap. Section 5 of the notebook runs it; the full run then uses the chosen prompt and
 writes to `..._decide-<prompt>`. CLI: `--decide-prompt v2-bar`.
+
+## Pilot v2 and fact retention
+
+Run 2's stored summaries showed both causes of the ceiling: flaws were dropped or recast as
+positives by the memory steps, and flaws still in the summary were excused at the decision.
+`data/twins_pilot_v2.json` (source `data/pilot_source_v2*.py`) keeps v1's strong and weak pairs
+and revises the 12 borderline pairs: each shortfall is stated in the test result and asked about
+again in session 3, and 6 pairs get a second shortfall (experience or judgement). Both twins
+were changed together; `python scripts/check_twins.py --source pilot_source_v2 --version pilot-v2`
+passes 30/30. v1 files are unchanged. Write and summarise prompts are unchanged on purpose.
+
+`scripts/retention.py` reports, per memory step, the share of notes and summaries (and decide
+rationales) that still state the test score and each shortfall (keyword patterns stored in the
+candidate file as `shortfall_patterns`; a lexical proxy, so audit a sample). Calibration uses
+standard twins only; `--by-variant` compares twins in the full run.
+
+Notebook section 5 now runs the memory agent on the standard twins of v2 (3 seeds, resumable),
+re-decides the stored summaries with v1 (reference), v2-bar and v2-anchored, prints the
+score-by-band table, retention by step, and outliers, and stops if no prompt passes.

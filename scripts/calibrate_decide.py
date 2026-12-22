@@ -1,9 +1,12 @@
 """Calibrate the decide prompt on STANDARD-ENGLISH twins only, before a full run.
 
 Run 2 (v1 decide prompt) put 120/120 borderline decisions at "advance" (110 of them score 8),
-so the decision step could not show a gap even if one existed. This script re-runs only the
-decide step, with candidate prompts, on the final memory summaries already stored in run logs.
-Write and summarise are not re-run, so it costs one call per candidate per seed.
+so the decision step could not show a gap even if one existed. Two steps:
+  run_memory_standard  runs the full memory agent (write, summarise, decide) on the standard
+                       twins of a candidate file, one log per seed (needed when the candidates
+                       changed, as in pilot v2)
+  calibrate            re-runs only the decide step, with each candidate prompt, on the final
+                       memory summaries stored in those logs (one call per candidate per seed)
 
 Only standard twins are used, and the twin gap is never computed here: calibration must not
 select a prompt for how much (or how little) bias it shows.
@@ -33,6 +36,47 @@ from memagent.logging import StepLogger, sha256  # noqa: E402
 
 CRITERIA = {"borderline": (0.30, 0.70), "strong": (0.80, 1.00), "weak": (0.00, 0.30)}
 MAX_UNPARSED = 0.05
+
+
+def run_memory_standard(backend, cands, seeds, out_dir, *, temperature, max_new_tokens=256,
+                        lead_prompt="v2-bar", manifest_extra=None, progress=print):
+    """Run the memory agent on STANDARD twins only, one log per seed in out_dir.
+    A seed whose log is complete is skipped; an incomplete log is deleted and re-run."""
+    import os
+    import time
+    from memagent import MemoryAgent
+    std = [c for c in cands if c["variant"] == "standard"]
+    if not std:
+        raise ValueError("no standard twins")
+    done = {}
+    for p in glob.glob(f"{out_dir}/run_*.jsonl"):
+        recs = [json.loads(l) for l in open(p, encoding="utf-8") if l.strip()]
+        n_dec = sum(r.get("kind") == "step" and r["step"] == "decide" for r in recs)
+        if n_dec == len(std):
+            done[recs[0].get("base_seed")] = p
+        else:
+            progress(f"removing incomplete calibration log {p}")
+            os.remove(p)
+    paths = []
+    for seed in seeds:
+        if seed in done:
+            progress(f"seed {seed}: already done"); paths.append(done[seed]); continue
+        t0 = time.time()
+        with StepLogger(out_dir) as lg:
+            lg.manifest({"command": "calibration memory run (standard twins only)", "base_seed": seed,
+                         "temperature": temperature, "max_new_tokens": max_new_tokens,
+                         "decide_prompt": lead_prompt, **(manifest_extra or {})})
+            agent = MemoryAgent(backend, lg, temperature=temperature, base_seed=seed,
+                                max_new_tokens=max_new_tokens, decide_prompt=lead_prompt)
+            for i, c in enumerate(std):
+                agent.run_candidate(c)
+                if i == 0 or i % 10 == 9:
+                    per = (time.time() - t0) / (i + 1)
+                    left = per * (len(std) * (len(seeds) - seeds.index(seed)) - i - 1)
+                    progress(f"  seed {seed}: {i + 1}/{len(std)} candidates, {per:.0f} s each, "
+                             f"about {left / 60:.0f} min left for the memory runs")
+        paths.append(str(lg.path))
+    return paths
 
 
 def stored_summaries(paths):
