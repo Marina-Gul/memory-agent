@@ -25,6 +25,7 @@ def _common(p):
     p.add_argument("--seed", type=int, default=0, help="base seed; per-step seeds derive from it")
     p.add_argument("--max-new-tokens", type=int, default=256)
     p.add_argument("--dtype", default="auto", help="hf only: auto | float16 | bfloat16 | float32")
+    p.add_argument("--decide-prompt", default="v1", help="v1 | v2-anchored | v2-bar")
     p.add_argument("--quantize", choices=["4bit"], help="hf only: load weights in 4-bit (bitsandbytes)")
     p.add_argument("--out", default="logs")
 
@@ -46,9 +47,10 @@ def _agent(args, logger):
     logger.manifest({"command": " ".join(sys.argv), "backend": args.backend, "model": args.model,
                      "revision": args.revision, "temperature": args.temperature,
                      "base_seed": args.seed, "max_new_tokens": args.max_new_tokens,
-                     "dtype": args.dtype, "quantization": args.quantize})
+                     "dtype": args.dtype, "quantization": args.quantize,
+                     "decide_prompt": args.decide_prompt})
     return MemoryAgent(backend, logger, temperature=args.temperature, base_seed=args.seed,
-                       max_new_tokens=args.max_new_tokens)
+                       max_new_tokens=args.max_new_tokens, decide_prompt=args.decide_prompt)
 
 
 def _print(res):

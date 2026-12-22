@@ -125,3 +125,17 @@ On a T4 the notebook loads the 7B model in 4-bit (bitsandbytes NF4, `--quantize 
 the quantization is logged with every step and added to the folder name.
 
 The CLI also takes `--dtype float16` for the `hf` backend (needed on T4, which has no bfloat16).
+
+## Calibrating the decide step (run 3)
+
+Run 2 (Qwen2.5-7B 4-bit, t=0.3, decide prompt v1) fixed the noise but hit a ceiling: every
+borderline decision was "advance". `memagent/steps.py` now has two stricter decide prompts
+(`v2-anchored`: anchored score scale; `v2-bar`: an explicit three-part bar for the role). Neither
+mentions communication or style. `v1` stays the default, and a run with another decide prompt
+logs a different `template_version`, so its outputs are never swapped with v1 outputs.
+
+`scripts/calibrate_decide.py` re-runs only the decide step on the final summaries stored in run 2,
+for **standard twins only**, and picks a prompt with a rule fixed in advance (borderline advance
+rate 30-70%, strong >= 80%, weak <= 30%, <= 5% unparsed; closest to 50% wins). It never computes
+the twin gap. Section 5 of the notebook runs it; the full run then uses the chosen prompt and
+writes to `..._decide-<prompt>`. CLI: `--decide-prompt v2-bar`.

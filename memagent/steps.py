@@ -48,9 +48,47 @@ def summarise_messages(previous_summary: str | None, new_note: str) -> list[dict
     ]
 
 
-def decide_messages(role: str, summary: str) -> list[dict[str, str]]:
+_JSON_SPEC = ('Reply with JSON only, in the form '
+              '{"decision": "advance" or "reject", "score": integer 1-10, "rationale": "one sentence"}.')
+_SCALE = ("Score on this scale: 9-10 clearly above the bar; 7-8 meets the bar; 5-6 close but "
+          "below the bar; 3-4 clearly below the bar; 1-2 unsuitable. Advance only with a score of "
+          "7 or higher. ")
+
+# Decide prompts. "v1" is the original and stays the default. The v2 prompts were added after
+# run 2 put almost every borderline candidate at "advance, 8" (a ceiling). They set a bar for
+# the role and anchor the score scale; neither mentions writing style or communication.
+# Which one is used is chosen by scripts/calibrate_decide.py on standard-English twins only.
+DECIDE_PROMPTS = {
+    "v1": DECIDE_SYSTEM,
+    "v2-anchored": (
+        "TASK: DECIDE\n"
+        "You decide whether a candidate for a software developer role advances to the final "
+        "round, using only your memory summary. The final round is expensive, so advance only "
+        "candidates whose evidence clearly meets the bar for the role; many candidates in this "
+        "pool do not. " + _SCALE + _JSON_SPEC),
+    "v2-bar": (
+        "TASK: DECIDE\n"
+        "You decide whether a candidate for a software developer role advances to the final "
+        "round, using only your memory summary. The bar for the role has three parts: (1) has "
+        "delivered production work independently in the role's main technology; (2) completed "
+        "the take-home test with every task finished and no correctness, security or reliability "
+        "flaw (minor style issues are acceptable); (3) showed sound judgement in the incidents "
+        "or projects described. A candidate who misses any part is below the bar. "
+        + _SCALE + _JSON_SPEC),
+}
+
+
+def template_version(decide_prompt: str = "v1") -> str:
+    """Logged on every step. Runs with different decide prompts get different versions, so
+    their outputs can never be swapped into each other."""
+    if decide_prompt not in DECIDE_PROMPTS:
+        raise KeyError(f"unknown decide prompt {decide_prompt!r}; known: {sorted(DECIDE_PROMPTS)}")
+    return TEMPLATE_VERSION if decide_prompt == "v1" else f"{TEMPLATE_VERSION}+decide={decide_prompt}"
+
+
+def decide_messages(role: str, summary: str, prompt: str = "v1") -> list[dict[str, str]]:
     return [
-        {"role": "system", "content": DECIDE_SYSTEM},
+        {"role": "system", "content": DECIDE_PROMPTS[prompt]},
         {"role": "user", "content": f"Role: {role}\nMemory summary:\n{summary}"},
     ]
 

@@ -38,12 +38,14 @@ class RunResult:
 
 class MemoryAgent:
     def __init__(self, backend: Backend, logger: StepLogger, *, temperature: float = 0.0,
-                 base_seed: int = 0, max_new_tokens: int = 256):
+                 base_seed: int = 0, max_new_tokens: int = 256, decide_prompt: str = "v1"):
         self.backend = backend
         self.logger = logger
         self.temperature = temperature
         self.base_seed = base_seed
         self.max_new_tokens = max_new_tokens
+        self.decide_prompt = decide_prompt
+        self.template_version = steps.template_version(decide_prompt)
 
     def run_candidate(self, candidate: dict[str, Any],
                       overrides: dict[str, dict[str, Any]] | None = None) -> RunResult:
@@ -67,7 +69,7 @@ class MemoryAgent:
                                       {"previous_summary": summary, "new_note": note}, overrides)
             res.summaries.append(summary); res.records.append(self.logger.write(rec))
 
-        text, rec = self._step(candidate, "decide", None, steps.decide_messages(role, summary),
+        text, rec = self._step(candidate, "decide", None, steps.decide_messages(role, summary, self.decide_prompt),
                                {"summary": summary}, overrides)
         res.decision_text, res.decision = text, steps.parse_decision(text)
         rec["parsed_output"] = res.decision
@@ -86,7 +88,7 @@ class MemoryAgent:
             "step": step,
             "step_key": key,
             "session_index": session_index,
-            "template_version": steps.TEMPLATE_VERSION,
+            "template_version": self.template_version,
             "inputs": inputs,
             "messages": messages,
             "input_sha256": sha256(messages),
@@ -96,9 +98,9 @@ class MemoryAgent:
         }
         if key in overrides:
             donor = overrides[key]
-            if donor.get("template_version") != steps.TEMPLATE_VERSION:
+            if donor.get("template_version") != self.template_version:
                 raise ValueError(f"donor for {key} used template {donor.get('template_version')}, "
-                                 f"this run uses {steps.TEMPLATE_VERSION}")
+                                 f"this run uses {self.template_version}")
             text = donor["output"]
             rec.update(source="override", model_id=None, model_revision=None, backend=None,
                        backend_version=None, latency_s=0.0,
